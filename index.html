@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Бюро Кошачьего Одобрения</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @keyframes stamp {
+            0% { transform: scale(3) rotate(-20deg); opacity: 0; }
+            50% { transform: scale(0.9) rotate(5deg); opacity: 1; }
+            100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+        }
+        .animate-stamp {
+            animation: stamp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes jump {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+        .animate-jump {
+            animation: jump 0.3s ease-in-out;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float {
+            animation: float 2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-amber-50 min-h-screen flex items-center justify-center font-sans text-stone-800 p-4">
+
+    <div class="bg-white border-4 border-amber-200 rounded-3xl shadow-xl max-w-md w-full p-8 text-center relative overflow-hidden transition-all duration-300">
+        
+        <!-- Шапка с кошачьими ушками -->
+        <div id="header-icon" class="text-4xl mb-2 animate-bounce">🐱🐾</div>
+
+        <!-- Контейнер викторины -->
+        <div id="quiz-container">
+            <h2 id="question-text" class="text-2xl font-bold mb-6 text-amber-900">Ты заслуживаешь торт?</h2>
+            
+            <div id="message-box" class="text-rose-600 font-medium mb-6 min-h-[2rem] transition-all"></div>
+
+            <div id="button-container" class="flex justify-center gap-4 relative min-h-[60px]">
+                <button id="yes-btn" onclick="handleYes()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-8 rounded-full shadow-md transform transition active:scale-95 cursor-pointer">
+                    ✅ Да
+                </button>
+                <button id="no-btn" onclick="handleNo()" class="bg-stone-200 hover:bg-stone-300 text-stone-700 font-bold py-3 px-8 rounded-full shadow-md transform transition relative cursor-pointer">
+                    ❌ Нет
+                </button>
+            </div>
+        </div>
+
+        <!-- Финальный экран -->
+        <div id="final-screen" class="hidden flex flex-col items-center">
+            <h2 class="text-3xl font-extrabold text-amber-900 mb-4">🎉 Расследование завершено</h2>
+            <div class="text-left bg-amber-50 p-4 rounded-2xl mb-6 border border-amber-200 space-y-2 w-full">
+                <p class="font-semibold text-stone-700">Результаты:</p>
+                <p class="flex items-center gap-2">✅ Заслуживает торт</p>
+                <p class="flex items-center gap-2">✅ Заслуживает счастья</p>
+                <p class="flex items-center gap-2">✅ Официально классная</p>
+            </div>
+            <p class="text-lg font-medium text-stone-700 mb-2">Поздравляю, Дарья.</p>
+            <p class="text-sm text-stone-500 italic mb-6">Одобрено котом. 😸</p>
+
+            <!-- Штамп -->
+            <div id="stamp-element" class="inline-block border-4 border-red-500 text-red-500 font-black text-2xl uppercase px-6 py-2 rounded-xl opacity-0 transform rotate-[-6deg] tracking-wider shadow-lg mb-4">
+                ОДОБРЕНО 🐾
+            </div>
+
+            <!-- Кнопка продолжения -->
+            <div id="continue-container" class="mt-4 opacity-0 transition-opacity duration-1000 ease-in-out">
+                <button onclick="showClueScreen()" class="bg-rose-500 hover:bg-rose-600 text-white font-bold py-3 px-8 rounded-full shadow-md transform transition active:scale-95 cursor-pointer animate-pulse">
+                    Что дальше? 🔍
+                </button>
+            </div>
+        </div>
+
+        <!-- Экран с подсказкой -->
+        <div id="clue-screen" class="hidden flex flex-col items-center justify-center">
+            
+            <!-- Интерактивный кот -->
+            <div class="relative inline-block cursor-pointer mt-4 mb-4 select-none" onclick="handleCatTap()" id="interactive-cat-container">
+                <div id="interactive-cat" class="text-7xl animate-float transition-transform active:scale-90">🐈</div>
+                <div id="pointer-hand" class="absolute -bottom-4 -right-4 text-4xl animate-bounce pointer-events-none drop-shadow-md">👆</div>
+            </div>
+            
+            <div id="tap-counter" class="text-lg font-bold text-rose-500 h-6 mb-2"></div>
+
+            <h2 class="text-3xl font-extrabold text-rose-600 mb-6">Обновление миссии!</h2>
+            <div class="bg-amber-100 border-dashed border-4 border-amber-300 p-6 rounded-2xl shadow-inner w-full">
+                <p id="clue-text" class="text-xl font-bold text-amber-900 transition-all">
+                    Погладь кота, чтобы получить свой сюрприз! 
+                </p>
+            </div>
+
+            <!-- Видео-сюрприз -->
+            <div id="video-container" class="hidden mt-6 relative w-full rounded-2xl overflow-hidden border-4 border-rose-400 shadow-lg aspect-video bg-black">
+                
+                <video id="surprise-video" class="w-full h-full object-cover">
+                    <source src="daria.mp4" type="video/mp4">
+                    Ваш браузер не поддерживает тег видео.
+                </video>
+                
+                <!-- Кнопка воспроизведения -->
+                <div id="video-overlay" onclick="startSurpriseVideo()" class="absolute inset-0 bg-stone-900/80 flex flex-col items-center justify-center cursor-pointer text-white transition-opacity duration-500 hover:bg-stone-900/70">
+                    <div class="text-5xl mb-2 animate-pulse">🎬</div>
+                    <span class="text-lg font-black uppercase tracking-wider">Нажми для воспроизведения</span>
+                </div>
+            </div>
+
+            <p class="mt-6 text-sm text-stone-500 italic">Кошачье бюро желает тебе удачи.</p>
+        </div>
+    </div>
+
+    <script>
+        let currentQuestion = 1;
+        let noClicks = 0;
+        let tapCount = 0;
+        let isBirthdayPlaying = false;
+
+        const questions = [
+            {
+                title: "🐱 Ты заслуживаешь торт?",
+                noMessages: [
+                    "Обнаружен подозрительный ответ.",
+                    "Бюро Кошачьего Одобрения не согласно.",
+                    "Пожалуйста, пересмотри свои жизненные выборы.",
+                    "Ты уверена, что тебе исполняется 18?",
+                    "Ладно. Кот конфисковал кнопку «Нет»."
+                ]
+            },
+            {
+                title: "😸 Ты заслуживаешь счастья?",
+                noMessages: [
+                    "Обнаружен подозрительный ответ.",
+                    "Бюро Кошачьего Одобрения не согласно.",
+                    "Пожалуйста, пересмотри свои жизненные выборы.",
+                    "Ты в этом уверена?",
+                    "Расследование приходит к выводу, что да."
+                ]
+            },
+            {
+                title: "🐾 Ты классная?",
+                noMessages: [
+                    "Неверно.",
+                    "Очень неверно.",
+                    "Крайне неверно.",
+                    "Кот разочарован.",
+                    "Официальный вердикт: Ты классная."
+                ]
+            }
+        ];
+
+        // 🟢 Счастливое мяуканье (Высокое, звонкое, для кнопки ДА)
+        function playHappyMeow() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                osc.type = 'sawtooth';
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(400, now);
+                filter.frequency.linearRampToValueAtTime(1500, now + 0.1); 
+                filter.frequency.linearRampToValueAtTime(600, now + 0.4); 
+
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(0.12, now + 0.1); 
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4); 
+
+                osc.frequency.setValueAtTime(500, now);
+                osc.frequency.linearRampToValueAtTime(850, now + 0.15); 
+                osc.frequency.linearRampToValueAtTime(550, now + 0.4); 
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.4);
+            } catch(e) {}
+        }
+
+        // 🔴 Недовольное мяуканье (Низкое, ворчливое, для кнопки НЕТ)
+        function playAngryMeow() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                osc.type = 'sawtooth';
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'bandpass'; 
+                filter.frequency.setValueAtTime(700, now);
+                filter.frequency.linearRampToValueAtTime(300, now + 0.3);
+                filter.Q.value = 3; 
+
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(0.2, now + 0.05); 
+                gain.gain.linearRampToValueAtTime(0.1, now + 0.3);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5); 
+
+                // Питч падает вниз, создавая эффект недовольного ворчания
+                osc.frequency.setValueAtTime(350, now);
+                osc.frequency.linearRampToValueAtTime(200, now + 0.2); 
+                osc.frequency.linearRampToValueAtTime(150, now + 0.5); 
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.5);
+            } catch(e) {}
+        }
+
+        function playHappyBirthday() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                
+                const notes = [
+                    { f: 261.63, d: 0.25 }, { f: 261.63, d: 0.25 },
+                    { f: 293.66, d: 0.5 }, { f: 261.63, d: 0.5 },
+                    { f: 349.23, d: 0.5 }, { f: 329.63, d: 1.0 },
+                    
+                    { f: 261.63, d: 0.25 }, { f: 261.63, d: 0.25 },
+                    { f: 293.66, d: 0.5 }, { f: 261.63, d: 0.5 },
+                    { f: 392.00, d: 0.5 }, { f: 349.23, d: 1.0 },
+
+                    { f: 261.63, d: 0.25 }, { f: 261.63, d: 0.25 },
+                    { f: 523.25, d: 0.5 }, { f: 440.00, d: 0.5 },
+                    { f: 349.23, d: 0.5 }, { f: 329.63, d: 0.5 }, { f: 293.66, d: 0.5 },
+                    
+                    { f: 466.16, d: 0.25 }, { f: 466.16, d: 0.25 },
+                    { f: 440.00, d: 0.5 }, { f: 349.23, d: 0.5 },
+                    { f: 392.00, d: 0.5 }, { f: 349.23, d: 1.0 }
+                ];
+
+                let startTime = ctx.currentTime;
+                
+                notes.forEach(note => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    
+                    osc.type = 'triangle';
+                    osc.frequency.value = note.f;
+                    
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    
+                    gain.gain.setValueAtTime(0, startTime);
+                    gain.gain.linearRampToValueAtTime(0.2, startTime + 0.05);
+                    gain.gain.setValueAtTime(0.2, startTime + note.d - 0.05);
+                    gain.gain.linearRampToValueAtTime(0, startTime + note.d);
+                    
+                    osc.start(startTime);
+                    osc.stop(startTime + note.d);
+                    
+                    startTime += note.d + 0.05;
+                });
+            } catch(e) {}
+        }
+
+        function triggerConfetti() {
+            confetti({
+                particleCount: 80,
+                spread: 70,
+                origin: { y: 0.6 }
+            });
+        }
+
+        function handleNo() {
+            playAngryMeow(); // 🔴 Вызываем недовольного кота
+            const q = questions[currentQuestion - 1];
+            const msgBox = document.getElementById('message-box');
+            const noBtn = document.getElementById('no-btn');
+            
+            noBtn.classList.add('animate-jump');
+            setTimeout(() => noBtn.classList.remove('animate-jump'), 300);
+
+            if (noClicks < q.noMessages.length) {
+                msgBox.textContent = q.noMessages[noClicks];
+                noClicks++;
+            }
+
+            if (noClicks >= q.noMessages.length) {
+                noBtn.style.display = 'none';
+            }
+        }
+
+        function handleYes() {
+            playHappyMeow(); // 🟢 Вызываем счастливого кота
+            triggerConfetti();
+
+            currentQuestion++;
+            noClicks = 0;
+            document.getElementById('message-box').textContent = "";
+
+            if (currentQuestion <= 3) {
+                document.getElementById('question-text').textContent = questions[currentQuestion - 1].title;
+                document.getElementById('no-btn').style.display = 'inline-block';
+            } else {
+                document.getElementById('quiz-container').classList.add('hidden');
+                document.getElementById('final-screen').classList.remove('hidden');
+                
+                setTimeout(() => {
+                    document.getElementById('stamp-element').classList.add('animate-stamp');
+                    triggerConfetti();
+                    
+                    setTimeout(() => {
+                        document.getElementById('continue-container').classList.remove('opacity-0');
+                    }, 1500);
+
+                }, 300);
+            }
+        }
+
+        function showClueScreen() {
+            playHappyMeow(); // 🟢 Кот доволен, что мы идем за подарком
+            document.getElementById('final-screen').classList.add('hidden');
+            document.getElementById('header-icon').classList.add('hidden');
+            document.getElementById('clue-screen').classList.remove('hidden');
+            
+            confetti({
+                particleCount: 150,
+                spread: 100,
+                origin: { y: 0.5 },
+                colors: ['#f43f5e', '#fbbf24', '#34d399']
+            });
+        }
+
+        function handleCatTap() {
+            if (isBirthdayPlaying) return;
+
+            tapCount++;
+            playHappyMeow(); // 🟢 Кот доволен, когда его гладят
+            
+            const counterDiv = document.getElementById('tap-counter');
+            
+            if (tapCount === 1) {
+                document.getElementById('pointer-hand').style.display = 'none';
+            }
+            
+            if (tapCount < 5) {
+                counterDiv.textContent = `Поглаживаний: ${tapCount}/5`;
+            } else if (tapCount === 5) {
+                isBirthdayPlaying = true;
+                counterDiv.textContent = "🎂 С 18-ТИ ЛЕТИЕМ! 🎂";
+                counterDiv.classList.replace('text-rose-500', 'text-amber-500');
+                counterDiv.classList.add('text-2xl', 'animate-bounce');
+                
+                document.getElementById('clue-text').innerHTML = "Вот твой финальный сюрприз! 🎁";
+                
+                document.getElementById('video-container').classList.remove('hidden');
+                
+                const duration = 3000;
+                const end = Date.now() + duration;
+
+                (function frame() {
+                    confetti({ particleCount: 5, angle: 60, spread: 55, origin: { x: 0 }, colors: ['#f43f5e', '#fbbf24', '#34d399', '#60a5fa'] });
+                    confetti({ particleCount: 5, angle: 120, spread: 55, origin: { x: 1 }, colors: ['#f43f5e', '#fbbf24', '#34d399', '#60a5fa'] });
+                    if (Date.now() < end) requestAnimationFrame(frame);
+                }());
+
+                playHappyBirthday();
+                
+                document.getElementById('interactive-cat').textContent = "😻";
+                document.getElementById('interactive-cat').classList.remove('animate-float');
+                document.getElementById('interactive-cat').classList.add('animate-bounce');
+            }
+        }
+
+        function startSurpriseVideo() {
+            const video = document.getElementById('surprise-video');
+            const overlay = document.getElementById('video-overlay');
+            
+            video.controls = true;
+            video.play();
+            
+            overlay.classList.add('opacity-0');
+            setTimeout(() => {
+                overlay.style.display = 'none';
+            }, 500);
+        }
+    </script>
+</body>
+</html>
